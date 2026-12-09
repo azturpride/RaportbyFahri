@@ -3,6 +3,7 @@
 <title>Rapor Sederhana</title>
 <meta name="claude:search" content="Aplikasi rapor sederhana untuk guru: isi data siswa, mata pelajaran dan tujuan pembelajaran, lalu nilai sumatif. Predikat A/B/C/D dan deskripsi capaian kompetensi dibuat otomatis sesuai nilai, lalu rapor dicetak per siswa. Versi ringkas dari aplikasi rapor Excel Kurikulum Merdeka.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
 :root{--bg:#f6f6f3;--fg:#1d1d1b;--mut:#6b6b66;--card:#fff;--bd:#d9d9d2;--ac:#1f6feb;--acf:#fff;--A:#1a7f37;--B:#1f6feb;--C:#b26a00;--D:#c62828;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17171a;--fg:#ececec;--mut:#9a9aa3;--card:#202025;--bd:#3a3a42;--ac:#5b9cff;--acf:#10131a;--A:#4cc26b;--B:#5b9cff;--C:#f0a43a;--D:#ff6b6b}}
@@ -33,12 +34,15 @@ td input{min-width:60px}td input.s{width:64px;min-width:0}
 .pA,.pB,.pC,.pD{font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .rapor{background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:20px;margin-bottom:16px;font-size:13px}
+.rapor{page-break-after:always;break-after:page}.rapor:last-child{page-break-after:auto;break-after:auto}
+.pdfm .rapor{border:none;border-radius:0;padding:0;margin:0;background:#fff;color:#000}
 .rapor h2{text-align:center;margin:0}
 .rapor .id{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;margin:12px 0}
 .ttd{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:22px;text-align:center}
 .ttd div{min-height:90px}
 @media (max-width:560px){.rapor .id,.ttd{grid-template-columns:1fr}}
 @media print{
+ @page{size:A4;margin:12mm}
  body{background:#fff!important;color:#000!important}
  nav,.noprint,h1,.mut.top{display:none!important}
  .w{padding:0;max-width:none}
@@ -70,15 +74,17 @@ const pred=n=>n>=S.batas.A?"A":n>=S.batas.B?"B":n>=S.batas.C?"C":"D";
 const lst=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" dan "+a[a.length-1];
 function desk(m,sid){
  const n=akhir(m,sid);if(n==null)return "";
+ const nm=((S.siswa.find(s=>s.id==sid)||{}).nama||"").trim()||"Ananda";
  const r=sc(m.id,sid),ok=[],no=[];
  m.tp.forEach((tp,i)=>{const v=num(r.t&&r.t[i]);if(v==null)return;(v>=S.kktp?ok:no).push(tp)});
  const t=lst(ok),b=lst(no),p=pred(n),gen="materi pada mata pelajaran ini";
- if(p=="A")return "Ananda menunjukkan penguasaan yang sangat baik dalam "+(t||gen)+(b?"; perlu ditingkatkan lagi dalam "+b:"")+".";
- if(p=="B")return "Ananda menunjukkan penguasaan yang baik dalam "+(t||gen)+(b?"; masih perlu bimbingan dalam "+b:"")+".";
- if(p=="C")return "Ananda menunjukkan penguasaan yang cukup"+(t?" dalam "+t:"")+"; perlu bimbingan dalam "+(b||"menjaga konsistensi pada seluruh tujuan pembelajaran")+".";
- return (t?"Ananda mulai menunjukkan pemahaman dalam "+t+"; ":"Ananda ")+"membutuhkan bimbingan intensif dalam "+(b||"seluruh tujuan pembelajaran")+".";
+ if(p=="A")return nm+" menunjukkan penguasaan yang sangat baik dalam "+(t||gen)+(b?"; perlu ditingkatkan lagi dalam "+b:"")+".";
+ if(p=="B")return nm+" menunjukkan penguasaan yang baik dalam "+(t||gen)+(b?"; masih perlu bimbingan dalam "+b:"")+".";
+ if(p=="C")return nm+" menunjukkan penguasaan yang cukup"+(t?" dalam "+t:"")+"; perlu bimbingan dalam "+(b||"menjaga konsistensi pada seluruh tujuan pembelajaran")+".";
+ return (t?nm+" mulai menunjukkan pemahaman dalam "+t+"; ":nm+" ")+"membutuhkan bimbingan intensif dalam "+(b||"seluruh tujuan pembelajaran")+".";
 }
 function setPath(p,v){const k=p.split(".");let o=S;for(let i=0;i<k.length-1;i++){if(o[k[i]]==null)o[k[i]]=/^\d+$/.test(k[i+1])?[]:{};o=o[k[i]]}o[k[k.length-1]]=v}
+const msg2=t=>{const m=$("#msg2");if(m)m.textContent=t};
 const msg=t=>{const m=$("#msg");if(m)m.textContent=t};
 
 const TABS=[["set","Pengaturan"],["siswa","Siswa"],["mapel","Mapel & TP"],["nilai","Nilai"],["rapor","Rapor"]];
@@ -117,7 +123,7 @@ function vSiswa(){
 function vMapel(){
  return `<div class="row" style="margin:0 0 12px"><button class="pri" data-a="addM">+ Tambah mata pelajaran</button></div>`+
  (S.mapel.map((m,i)=>`<div class="card"><div class="g"><div><label>Nama mata pelajaran</label>${inp("mapel."+i+".nama",m.nama)}</div></div>
- <label style="margin-top:8px">Tujuan pembelajaran (satu per baris, tulis tanpa awalan “Ananda”, mis. memahami bilangan bulat)</label>
+ <label style="margin-top:8px">Tujuan pembelajaran (satu per baris, tulis tanpa nama siswa, mis. memahami bilangan bulat; nama siswa otomatis ditambahkan di awal deskripsi)</label>
  <textarea data-p="mapel.${i}.tp" data-tp="1">${esc(m.tp.join("\n"))}</textarea>
  <div class="row"><button class="dg" data-a="del" data-k="mapel" data-i="${i}">Hapus mapel</button></div></div>`).join("")||'<p class="mut">Belum ada mata pelajaran.</p>');
 }
@@ -155,7 +161,7 @@ function vRapor(){
  if(!S.mapel.length||!S.siswa.length)return '<p class="mut">Isi dulu data siswa, mata pelajaran, dan nilai.</p>';
  const list=selR=="all"?S.siswa:S.siswa.filter(s=>s.id==selR);
  return `<div class="card noprint"><label>Tampilkan rapor</label><select data-sel="selR"><option value="all">Semua siswa</option>${S.siswa.map(s=>`<option value="${s.id}" ${s.id==selR?"selected":""}>${esc(s.nama)}</option>`).join("")}</select>
- <p class="mut">Untuk menyimpan PDF: gunakan menu Export → PDF pada halaman artifact ini. Setiap siswa tercetak di halaman sendiri.</p></div>`+list.map(rapor).join("");
+ <div class="row"><button class="pri" data-a="pdf">Download PDF (A4)</button><span id="msg2" class="mut"></span></div><p class="mut">PDF berukuran A4 dan tiap siswa mulai di halaman baru. Jika tombol tidak berfungsi, gunakan Ctrl + P lalu pilih Simpan sebagai PDF.</p></div><div id="rp">`+list.map(rapor).join("")+`</div>`;
 }
 function sample(){
  S=blank();Object.assign(S.sek,{nama:"SMP Contoh",alamat:"Jl. Contoh No. 1",wali:"Guru Contoh",kepsek:"Kepala Sekolah Contoh",tempat:"Kota Contoh",tgl:"18 Desember 2026"});
@@ -167,6 +173,20 @@ function sample(){
  const D=[[[92,95,90,93],[88,90,92,90]],[[85,82,80,84],[80,84,78,82]],[[78,66,72,70],[75,70,72,74]],[[60,55,68,58],[65,70,60,62]],[[80,78,76,79],[75,70,72,74]]];
  M.forEach((m,mi)=>{S.nilai[m.id]={};S.siswa.forEach((s,si)=>{const d=D[si][mi];S.nilai[m.id][s.id]={t:d.slice(0,3),sas:d[3]}})});
  selM="";selR="all";save();draw();msg("Data contoh dimuat.");
+}
+async function pdf(){
+ const el=$("#rp");if(!el)return;
+ if(typeof html2pdf=="undefined"){msg2("Pustaka PDF belum termuat. Periksa koneksi internet atau gunakan Ctrl + P.");return}
+ const root=document.documentElement,old=root.dataset.theme;
+ const sw=S.siswa.find(s=>s.id==selR);
+ const nm=selR=="all"?"Semua-Siswa":((sw&&sw.nama||"").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")||"Siswa");
+ root.dataset.theme="light";el.classList.add("pdfm");el.style.width="718px";
+ msg2("Membuat PDF…");
+ try{
+  await html2pdf().set({margin:[10,10,10,10],filename:"Rapor-"+nm+".pdf",image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,backgroundColor:"#ffffff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr",".ttd"]}}).from(el).save();
+  msg2("PDF selesai dibuat.");
+ }catch(x){msg2("Gagal membuat PDF. Gunakan Ctrl + P lalu Simpan sebagai PDF.")}
+ finally{if(old===undefined)delete root.dataset.theme;else root.dataset.theme=old;el.classList.remove("pdfm");el.style.width=""}
 }
 document.addEventListener("input",e=>{
  const el=e.target,p=el.dataset.p;if(!p)return;let v=el.value;
@@ -197,6 +217,7 @@ document.addEventListener("click",e=>{
   save();draw();
  }
  else if(a=="addM"){S.mapel.push({id:uid("m"),nama:"Mata pelajaran baru",tp:[]});save();draw()}
+ else if(a=="pdf")pdf();
  else if(a=="sample")sample();
  else if(a=="backup"){$("#bk").value=JSON.stringify(S);msg("Cadangan dibuat. Salin teks di kotak.")}
  else if(a=="restore"){
