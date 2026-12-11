@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
-<title>Rapor Simple by Fahri</title>
+<title>Rapor Sederhana</title>
 <meta name="claude:search" content="Aplikasi rapor sederhana untuk guru: isi data siswa, mata pelajaran dan tujuan pembelajaran, lalu nilai sumatif. Predikat A/B/C/D dan deskripsi capaian kompetensi dibuat otomatis sesuai nilai, lalu rapor dicetak per siswa. Versi ringkas dari aplikasi rapor Excel Kurikulum Merdeka.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -37,10 +37,17 @@ td input{min-width:60px}td input.s{width:64px;min-width:0}
 .rapor{page-break-after:always;break-after:page}.rapor:last-child{page-break-after:auto;break-after:auto}
 .pdfm .rapor{border:none;border-radius:0;padding:0;margin:0;background:#fff;color:#000}
 .rapor h2{text-align:center;margin:0}
-.rapor .id{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;margin:12px 0}
+.rapor{background:#fff;font-family:"Times New Roman",Times,serif;font-size:13px}
+.rapor,.rapor *{color:#000}
+.rapor th,.rapor td{border:1px solid #000}
+.rapor th{background:#fff;font-size:inherit;text-align:center}
+.rapor .tt{text-align:center;font-weight:700;font-size:16px;letter-spacing:.5px;margin:4px 0 16px}
+.rapor .id{display:grid;grid-template-columns:1.5fr 1fr;gap:0 18px;margin:0 0 14px}
+.kv{display:grid;grid-template-columns:150px 1fr;margin:1px 0}
+.rapor .id>div:last-child .kv{grid-template-columns:108px 1fr}
 .ttd{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:22px;text-align:center}
 .ttd div{min-height:90px}
-@media (max-width:560px){.rapor .id,.ttd{grid-template-columns:1fr}}
+@media (max-width:560px){.rapor .id,.ttd{grid-template-columns:1fr}.kv,.rapor .id>div:last-child .kv{grid-template-columns:130px 1fr}}
 @media print{
  @page{size:A4;margin:12mm}
  body{background:#fff!important;color:#000!important}
@@ -48,7 +55,7 @@ td input{min-width:60px}td input.s{width:64px;min-width:0}
  .w{padding:0;max-width:none}
  .rapor{background:#fff!important;color:#000!important;border:none;page-break-after:always;padding:0}
  .rapor *{border-color:#000!important;color:#000!important}
- .rapor th{background:#eee!important}
+ .rapor th{background:#fff!important}
 }
 </style></head><body>
 <div class="w">
@@ -59,7 +66,7 @@ td input{min-width:60px}td input.s{width:64px;min-width:0}
 </div>
 <script>
 const KEY="rapor-sederhana-v1";
-const blank=()=>({sek:{nama:"",alamat:"",kelas:"7",fase:"D",smt:"Ganjil",tahun:"2026/2027",wali:"",nipWali:"",kepsek:"",nipKepsek:"",tempat:"",tgl:""},batas:{A:90,B:80,C:70},kktp:75,siswa:[],mapel:[],nilai:{}});
+const blank=()=>({sek:{nama:"",alamat:"",kelas:"VII (tujuh)",fase:"D",smt:"I (Satu)",tahun:"2026/2027",wali:"",nipWali:"",kepsek:"",nipKepsek:"",tempat:"",tgl:""},batas:{A:90,B:80,C:70},kktp:75,siswa:[],mapel:[],nilai:{}});
 function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);return Object.assign(blank(),o)}}catch(e){}return blank()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let S=load(),tab="set",selM="",selR="all";
@@ -70,11 +77,12 @@ const num=v=>{if(v===""||v==null)return null;const n=Number(v);return isNaN(n)?n
 const avg=a=>{const x=a.filter(v=>v!=null);return x.length?x.reduce((p,c)=>p+c,0)/x.length:null};
 const sc=(mid,sid)=>(S.nilai[mid]||{})[sid]||{t:[],sas:""};
 function akhir(m,sid){const r=sc(m.id,sid);const l=avg(m.tp.map((_,i)=>num(r.t&&r.t[i])));const f=avg([l,num(r.sas)]);return f==null?null:Math.round(f)}
+const proper=t=>String(t||"").toLowerCase().replace(/(^|[\s.\-(])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
 const pred=n=>n>=S.batas.A?"A":n>=S.batas.B?"B":n>=S.batas.C?"C":"D";
 const lst=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" dan "+a[a.length-1];
 function desk(m,sid){
  const n=akhir(m,sid);if(n==null)return "";
- const nm=((S.siswa.find(s=>s.id==sid)||{}).nama||"").trim()||"Ananda";
+ const nm=proper(((S.siswa.find(s=>s.id==sid)||{}).nama||"").trim())||"Ananda";
  const r=sc(m.id,sid),ok=[],no=[];
  m.tp.forEach((tp,i)=>{const v=num(r.t&&r.t[i]);if(v==null)return;(v>=S.kktp?ok:no).push(tp)});
  const t=lst(ok),b=lst(no),p=pred(n),gen="materi pada mata pelajaran ini";
@@ -94,6 +102,7 @@ function draw(){
  if(tab=="nilai"&&selM)S.siswa.forEach(s=>updRow(selM,s.id));
 }
 const inp=(p,v,x="")=>`<input data-p="${p}" value="${esc(v)}" ${x}>`;
+const PH={kelas:"VII (tujuh)",fase:"D",smt:"I (Satu) atau II (Dua)",tahun:"2024/2025"};
 function vSet(){
  const F=[["nama","Nama sekolah"],["alamat","Alamat"],["kelas","Kelas"],["fase","Fase"],["smt","Semester"],["tahun","Tahun pelajaran"],["wali","Wali kelas"],["nipWali","NIP wali kelas"],["kepsek","Kepala sekolah"],["nipKepsek","NIP kepala sekolah"],["tempat","Tempat rapor"],["tgl","Tanggal rapor"]];
  return `<div class="card"><h2>Cara pakai</h2><ol class="mut" style="margin:0;padding-left:20px">
@@ -101,7 +110,7 @@ function vSet(){
  <li>Tab Mapel &amp; TP: tambahkan mata pelajaran dan tujuan pembelajaran (satu TP per baris). Setiap TP punya satu kolom nilai sumatif.</li>
  <li>Tab Nilai: isi nilai. Predikat dan deskripsi langsung ikut berubah.</li><li>Tab Rapor: pratinjau, lalu simpan sebagai PDF lewat menu Export → PDF pada halaman artifact ini.</li></ol>
  <div class="row"><button data-a="sample">Muat data contoh</button></div></div>
- <div class="card"><h2>Data sekolah</h2><div class="g">${F.map(f=>`<div><label>${f[1]}</label>${inp("sek."+f[0],S.sek[f[0]])}</div>`).join("")}</div></div>
+ <div class="card"><h2>Data sekolah</h2><div class="g">${F.map(f=>`<div><label>${f[1]}</label>${inp("sek."+f[0],S.sek[f[0]],PH[f[0]]?'placeholder="'+PH[f[0]]+'"':"")}</div>`).join("")}</div></div>
  <div class="card"><h2>Aturan predikat</h2><div class="g">
  <div><label>Predikat A jika nilai ≥</label>${inp("batas.A",S.batas.A,'type="number" data-n="1"')}</div>
  <div><label>Predikat B jika nilai ≥</label>${inp("batas.B",S.batas.B,'type="number" data-n="1"')}</div>
@@ -148,14 +157,15 @@ function updRow(mid,sid){
 }
 function rapor(s){
  const e=S.sek,eks=(s.ekskul||"").split(/;|\n/).map(x=>x.trim()).filter(Boolean).map(x=>{const a=x.split(":");return [a.shift().trim(),a.join(":").trim()]});
- return `<div class="rapor"><h2>LAPORAN HASIL BELAJAR (RAPOR)</h2><div style="text-align:center;margin-bottom:6px">${esc(e.nama)}${e.alamat?" · "+esc(e.alamat):""}</div>
- <div class="id"><div>Nama: <b>${esc(s.nama)}</b></div><div>Kelas: ${esc(e.kelas)}</div><div>NISN: ${esc(s.nisn)}</div><div>Fase: ${esc(e.fase)}</div><div>Semester: ${esc(e.smt)}</div><div>Tahun pelajaran: ${esc(e.tahun)}</div></div>
- <table><tr><th>No</th><th>Mata pelajaran</th><th>Nilai</th><th>Pred.</th><th>Capaian kompetensi</th></tr>
- ${S.mapel.map((m,i)=>{const n=akhir(m,s.id);return `<tr><td class="c">${i+1}</td><td>${esc(m.nama)}</td><td class="c">${n==null?"-":n}</td><td class="c">${n==null?"-":pred(n)}</td><td>${esc(desk(m,s.id))}</td></tr>`}).join("")}</table>
- <div class="mut" style="margin:4px 0 10px">Predikat: A ≥ ${S.batas.A}; B ${S.batas.B}–${S.batas.A-1}; C ${S.batas.C}–${S.batas.B-1}; D &lt; ${S.batas.C}.</div>
- <table style="width:auto;min-width:50%"><tr><th colspan="2">Ketidakhadiran</th></tr><tr><td>Sakit</td><td>${s.sakit||0} hari</td></tr><tr><td>Izin</td><td>${s.izin||0} hari</td></tr><tr><td>Tanpa keterangan</td><td>${s.alpa||0} hari</td></tr></table>
+ const kv=(a,b)=>`<div class="kv"><span>${a}</span><span>: ${b}</span></div>`;
+ return `<div class="rapor"><div class="tt">LAPORAN HASIL BELAJAR<br>(RAPOR)</div>
+ <div class="id"><div>${kv("Nama Peserta Didik",esc((s.nama||"").toUpperCase()))}${kv("NISN",esc(s.nisn))}${kv("Sekolah",esc((e.nama||"").toUpperCase()))}${kv("Alamat",esc(e.alamat))}</div>
+ <div>${kv("Kelas",esc(e.kelas))}${kv("Fase",esc(e.fase))}${kv("Semester",esc(e.smt))}${kv("Tahun Pelajaran",esc(e.tahun))}</div></div>
+ <table class="mp"><tr><th style="width:38px">No</th><th style="width:26%">Muatan Pelajaran</th><th style="width:62px">Nilai Akhir</th><th>Capaian Kompetensi</th></tr>
+ ${S.mapel.map((m,i)=>{const n=akhir(m,s.id);return `<tr><td class="c">${i+1}</td><td>${esc(m.nama)}</td><td class="c">${n==null?"":n}</td><td>${esc(desk(m,s.id))}</td></tr>`}).join("")}</table>
+ <table style="width:auto;min-width:50%;margin-top:12px"><tr><th colspan="2">Ketidakhadiran</th></tr><tr><td>Sakit</td><td>${s.sakit||0} hari</td></tr><tr><td>Izin</td><td>${s.izin||0} hari</td></tr><tr><td>Tanpa keterangan</td><td>${s.alpa||0} hari</td></tr></table>
  ${eks.length?`<table style="margin-top:10px"><tr><th>Ekstrakurikuler</th><th>Keterangan</th></tr>${eks.map(x=>`<tr><td>${esc(x[0])}</td><td>${esc(x[1])}</td></tr>`).join("")}</table>`:""}
- <div class="ttd"><div>Orang tua/wali<br><br><br><br>(................)</div><div>${esc(e.tempat)}${e.tempat&&e.tgl?", ":""}${esc(e.tgl)}<br>Wali kelas<br><br><br><u>${esc(e.wali)}</u><br>${e.nipWali?"NIP "+esc(e.nipWali):""}</div><div><br>Kepala sekolah<br><br><br><u>${esc(e.kepsek)}</u><br>${e.nipKepsek?"NIP "+esc(e.nipKepsek):""}</div></div></div>`;
+ <div class="ttd"><div><br>Orang tua/wali<br><br><br>(................)</div><div>${esc(e.tempat)}${e.tempat&&e.tgl?", ":""}${esc(e.tgl)}<br>Wali kelas<br><br><br><u>${esc(e.wali)}</u><br>${e.nipWali?"NIP "+esc(e.nipWali):""}</div><div><br>Kepala sekolah<br><br><br><u>${esc(e.kepsek)}</u><br>${e.nipKepsek?"NIP "+esc(e.nipKepsek):""}</div></div></div>`;
 }
 function vRapor(){
  if(!S.mapel.length||!S.siswa.length)return '<p class="mut">Isi dulu data siswa, mata pelajaran, dan nilai.</p>';
