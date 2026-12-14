@@ -156,7 +156,7 @@ function setPath(p,v){const k=p.split(".");let o=S;for(let i=0;i<k.length-1;i++)
 const msg2=t=>{const m=$("#msg2");if(m)m.textContent=t};
 const msg=t=>{const m=$("#msg");if(m)m.textContent=t};
 
-const tabs=()=>[["dash","Dashboard"],["set","Pengaturan"],["siswa","Siswa"],["mapel","Mapel & TP"],["nilai","Nilai"],["rapor","Rapor"]].concat(ME&&ME.role=="owner"?[["admin","Admin"]]:[]);
+const tabs=()=>[["dash","Dashboard"],["set","Pengaturan"],["siswa","Siswa"],["mapel","Mapel & TP"],["nilai","Nilai"],["rapor","Rapor"]].concat(ME&&ME.role=="owner"?[["admin","Admin"]]:[]).concat(LOGIN?[["keamanan","Keamanan"]]:[]);
 const dname=()=>S.profil.nama||(LOGIN?ME.username:(S.sek.wali||"Guru"));
 const avh=()=>S.profil.foto?`<img class="av" src="${S.profil.foto}" alt="">`:`<span class="av">${esc(dname().charAt(0).toUpperCase())}</span>`;
 function renderUsr(){$("#usr").innerHTML=`<div class="chip" data-a="tab" data-v="profil" title="Profil">${avh()}<span>${esc(dname())}<small>${LOGIN&&ME.role=="owner"?"Owner":"Guru"}</small></span>${LOGIN?'<button data-a="out">Keluar</button>':""}</div>`}
@@ -166,7 +166,7 @@ function draw(){
  if(!ME){showLogin();return}
  $("#nav").innerHTML=tabs().map(t=>`<button data-a="tab" data-v="${t[0]}" class="${tab==t[0]?"on":""}">${t[1]}</button>`).join("");
  renderUsr();
- $("#app").innerHTML=({dash:vDash,set:vSet,siswa:vSiswa,mapel:vMapel,nilai:vNilai,rapor:vRapor,admin:vAdmin,profil:vProfil})[tab]();
+ $("#app").innerHTML=({dash:vDash,set:vSet,siswa:vSiswa,mapel:vMapel,nilai:vNilai,rapor:vRapor,admin:vAdmin,profil:vProfil,keamanan:vKeamanan})[tab]();
  if(tab=="nilai"&&selM)S.siswa.forEach(s=>updRow(selM,s.id));
 }
 const inp=(p,v,x="")=>`<input data-p="${p}" value="${esc(v)}" ${x}>`;
@@ -324,7 +324,7 @@ document.addEventListener("change",e=>{
 });
 document.addEventListener("click",e=>{
  const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
- if(a=="tab"){tab=b.dataset.v;draw();if(tab=="admin")loadUsers();if(tab=="nilai"&&selM)S.siswa.forEach(s=>updRow(selM,s.id))}
+ if(a=="tab"){tab=b.dataset.v;draw();if(tab=="admin")loadUsers();if(tab=="keamanan")loadMfa();if(tab=="nilai"&&selM)S.siswa.forEach(s=>updRow(selM,s.id))}
  else if(a=="del"){
   if(!b.dataset.arm){b.dataset.arm=1;const o=b.textContent;b.textContent="Klik lagi untuk hapus";setTimeout(()=>{delete b.dataset.arm;b.textContent=o},3000);return}
   const k=b.dataset.k,i=+b.dataset.i;
@@ -350,6 +350,10 @@ document.addEventListener("click",e=>{
  else if(a=="rq"){resetId=b.dataset.id;draw()}
  else if(a=="rc"){resetId="";draw()}
  else if(a=="rs"){const pw=$("#rpw").value;if(pw.length<8){umsg="Password baru minimal 8 karakter.";draw();return}API.reset(b.dataset.id,pw).then(()=>{resetId="";return loadUsers()}).then(()=>{umsg="Password berhasil diganti.";draw()}).catch(er=>{umsg=er.message;draw()})}
+ else if(a=="mfaok")mfaOk();
+ else if(a=="mfaon"){API.mfaEnroll().then(d=>{enr={id:d.id,qr:d.totp.qr_code,secret:d.totp.secret};mfaMsg="";draw()}).catch(er=>{mfaMsg=er.message;draw()})}
+ else if(a=="mfaconf"){API.mfaConfirm(enr.id,$("#mc2").value.trim()).then(()=>{enr=null;mfaMsg="MFA aktif.";return loadMfa()}).catch(er=>{mfaMsg=er.message;draw()})}
+ else if(a=="mfaoff"){API.mfaRemove(b.dataset.id).then(()=>{mfaMsg="MFA dinonaktifkan.";return loadMfa()}).catch(er=>{mfaMsg=er.message;draw()})}
  else if(a=="pdf")pdf();
  else if(a=="sample")sample();
  else if(a=="backup"){$("#bk").value=JSON.stringify(S);msg("Cadangan dibuat. Salin teks di kotak.")}
@@ -362,7 +366,9 @@ document.addEventListener("click",e=>{
 const SB_URL="",SB_KEY="";   // isi dengan Project URL dan anon key Supabase; kosong = mode demo
 const LOGIN=false;   // false = langsung masuk tanpa login (sementara). Ubah ke true saat login diaktifkan.
 const DEMO=!SB_URL||!SB_KEY;
+let SB=null;
 let ME=null,users=[],umsg="",resetId="";
+let mfaPending=false,enr=null,mfaSt=null,mfaMsg="";
 function demoAPI(){
  const K="rapor-demo-users",g=()=>{try{const r=JSON.parse(localStorage.getItem(K));if(r)return r}catch(e){}const u=[{id:"u1",username:"owner",email:"owner@demo.local",password:"owner123",role:"owner",active:true,last:null}];localStorage.setItem(K,JSON.stringify(u));return u};
  const w=a=>localStorage.setItem(K,JSON.stringify(a)),pub=u=>({id:u.id,username:u.username,email:u.email,role:u.role,active:u.active,last:u.last});
@@ -374,34 +380,47 @@ function demoAPI(){
   async create(x){const a=g();if(a.some(u=>u.email==x.email||u.username==x.username))throw Error("Username atau email sudah dipakai.");a.push({id:"u"+Date.now(),username:x.username,email:x.email,password:x.password,role:x.role,active:true,last:null});w(a)},
   async update(id,ch){const a=g();Object.assign(a.find(x=>x.id==id),ch);w(a)},
   async reset(id,pw){const a=g();a.find(x=>x.id==id).password=pw;w(a)},
-  async del(id){w(g().filter(x=>x.id!=id))}
+  async del(id){w(g().filter(x=>x.id!=id))},
+  async mfaStatus(){return[]},
+  async mfaEnroll(){throw Error("MFA hanya tersedia setelah Supabase aktif.")},
+  async mfaConfirm(){throw Error("MFA hanya tersedia setelah Supabase aktif.")},
+  async mfaVerify(){throw Error("MFA hanya tersedia setelah Supabase aktif.")},
+  async mfaRemove(){throw Error("MFA hanya tersedia setelah Supabase aktif.")}
  };
 }
 function sbAPI(){
- const sb=supabase.createClient(SB_URL,SB_KEY);
+ const sb=SB=supabase.createClient(SB_URL,SB_KEY);
  const fn=async body=>{const {data,error}=await sb.functions.invoke("admin-users",{body});if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch(e){}throw Error(m)}if(data&&data.error)throw Error(data.error);return data};
  const api={
-  async me(){const {data:{session}}=await sb.auth.getSession();if(!session)return null;const {data:p}=await sb.from("profiles").select("*").eq("id",session.user.id).single();if(!p||!p.active){await sb.auth.signOut();return null}return{id:p.id,username:p.username,email:p.email,role:p.role,active:p.active,last:p.last_login}},
-  async login(em,pw){const {error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw Error("Email atau password salah.");await sb.rpc("touch_login");const u=await api.me();if(!u)throw Error("Akun dinonaktifkan. Hubungi Owner.");return u},
+  async me(){const {data:{session}}=await sb.auth.getSession();if(!session)return null;const {data:a0}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();if(a0&&a0.nextLevel==="aal2"&&a0.currentLevel!=="aal2")return null;const {data:p}=await sb.from("profiles").select("*").eq("id",session.user.id).single();if(!p||!p.active){await sb.auth.signOut();return null}return{id:p.id,username:p.username,email:p.email,role:p.role,active:p.active,last:p.last_login}},
+  async login(em,pw){const {error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw Error("Email atau password salah.");const {data:a}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();if(a&&a.nextLevel==="aal2"&&a.currentLevel!=="aal2")return{needMfa:true};await sb.rpc("touch_login");const u=await api.me();if(!u)throw Error("Akun dinonaktifkan. Hubungi Owner.");return u},
   async logout(){await sb.auth.signOut()},
   list:()=>fn({action:"list"}).then(d=>d.users),
   create:x=>fn({action:"create",...x}),
   update:(id,ch)=>fn({action:"update",id,...ch}),
   reset:(id,pw)=>fn({action:"reset",id,password:pw}),
-  del:id=>fn({action:"delete",id})
+  del:id=>fn({action:"delete",id}),
+  async mfaStatus(){const {data,error}=await sb.auth.mfa.listFactors();if(error)throw error;return data.totp},
+  async mfaEnroll(){const {data,error}=await sb.auth.mfa.enroll({factorType:"totp",friendlyName:"Aztur Pro"});if(error)throw error;return data},
+  async mfaConfirm(factorId,code){const {error}=await sb.auth.mfa.challengeAndVerify({factorId,code});if(error)throw Error("Kode salah atau kedaluwarsa.")},
+  async mfaVerify(code){const {data}=await sb.auth.mfa.listFactors();const f=data.totp.find(x=>x.status==="verified");if(!f)throw Error("MFA belum aktif.");const {error}=await sb.auth.mfa.challengeAndVerify({factorId:f.id,code});if(error)throw Error("Kode salah atau kedaluwarsa.")},
+  async mfaRemove(id){const {error}=await sb.auth.mfa.unenroll({factorId:id});if(error)throw error}
  };
  return api;
 }
 const API=DEMO?demoAPI():sbAPI();
 function showLogin(){
  $("#nav").innerHTML="";$("#usr").innerHTML="";
+ if(mfaPending){$("#app").innerHTML=mfaForm();return}
  $("#app").innerHTML=`<div class="card login"><div class="brand" style="margin-bottom:8px">Aztur <b>Pro</b></div><h2>Masuk</h2>
  <label>Email</label><input id="em" autocomplete="username"><label style="margin-top:10px">Password</label><input id="pw" type="password" autocomplete="current-password">
  <div class="row"><button class="pri" data-a="login">Masuk</button><span id="lerr" class="err"></span></div>
  ${DEMO?'<p class="mut" style="margin-bottom:0"><b>Mode demo</b> (belum terhubung ke Supabase): masuk dengan <b>owner</b> / <b>owner123</b>. Mode ini hanya untuk melihat tampilan dan tidak aman.</p>':""}</div>`;
 }
-async function doLogin(){try{ME=await API.login($("#em").value.trim(),$("#pw").value);tab="dash";draw();resetIdle()}catch(e){const x=$("#lerr");if(x)x.textContent=e.message}}
-document.addEventListener("keydown",e=>{if(e.key=="Enter"&&(e.target.id=="pw"||e.target.id=="em"))doLogin()});
+async function doLogin(){try{const r=await API.login($("#em").value.trim(),$("#pw").value);if(r.needMfa){mfaPending=true;showLogin();return}ME=r;mfaPending=false;tab="dash";draw();resetIdle()}catch(e){const x=$("#lerr");if(x)x.textContent=e.message}}
+function mfaForm(){return `<div class="card login"><div class="brand" style="margin-bottom:8px">Aztur <b>Pro</b></div><h2>Kode verifikasi</h2><p class="mut">Masukkan 6 digit kode dari aplikasi authenticator.</p><label>Kode 6 digit</label><input id="mc" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><div class="row"><button class="pri" data-a="mfaok">Verifikasi</button><span id="lerr" class="err"></span></div></div>`}
+async function mfaOk(){try{await API.mfaVerify($("#mc").value.trim());ME=await API.me();mfaPending=false;tab="dash";draw();resetIdle()}catch(e){const x=$("#lerr");if(x)x.textContent=e.message}}
+document.addEventListener("keydown",e=>{if(e.key=="Enter"&&e.target.id=="mc")mfaOk();else if(e.key=="Enter"&&(e.target.id=="pw"||e.target.id=="em"))doLogin()});
 async function loadUsers(){try{users=await API.list();umsg=""}catch(e){umsg=e.message}draw()}
 function vDash(){
  const v=[];S.mapel.forEach(m=>S.siswa.forEach(x=>{const n=akhir(m,x.id);if(n!=null)v.push(n)}));
@@ -423,6 +442,15 @@ function vAdmin(){
  ${users.map(u=>`<tr><td>${esc(u.username)}</td><td>${esc(u.email)}</td><td><select data-ur="${u.id}"><option value="guru" ${u.role=="guru"?"selected":""}>Guru</option><option value="owner" ${u.role=="owner"?"selected":""}>Owner</option></select></td>
  <td><button class="${u.active?"ok":"off"}" data-a="ut" data-id="${u.id}" data-v="${u.active?0:1}">${u.active?"Aktif":"Nonaktif"}</button></td><td>${fmt(u.last)}</td>
  <td>${resetId==u.id?`<input id="rpw" placeholder="Password baru" style="width:140px"> <button class="pri" data-a="rs" data-id="${u.id}">Simpan</button> <button data-a="rc">Batal</button>`:`<button data-a="rq" data-id="${u.id}">Reset Password</button> <button class="dg" data-a="del" data-k="user" data-id="${u.id}">Hapus</button>`}</td></tr>`).join("")}</table></div></div>`;
+}
+async function loadMfa(){try{mfaSt=await API.mfaStatus()}catch(e){mfaMsg=e.message;mfaSt=[]}draw()}
+function vKeamanan(){
+ if(DEMO)return '<div class="card"><h2>Keamanan akun</h2><p class="mut">Verifikasi dua langkah tersedia setelah Supabase aktif.</p></div>';
+ if(mfaSt===null){loadMfa();return '<p class="mut">Memuat…</p>'}
+ const v=mfaSt.find(f=>f.status=="verified");
+ if(v)return `<div class="card"><h2>Verifikasi dua langkah</h2><p><span class="ok" style="padding:2px 10px;border-radius:999px">Aktif</span> Login memerlukan kode 6 digit dari authenticator.</p><div class="row"><button class="dg" data-a="mfaoff" data-id="${v.id}">Nonaktifkan</button><span class="err">${esc(mfaMsg)}</span></div></div>`;
+ if(enr)return `<div class="card"><h2>Pasang authenticator</h2><ol class="mut"><li>Scan QR code ini dengan Google Authenticator atau Microsoft Authenticator.</li><li>Atau masukkan kunci manual: <b>${esc(enr.secret)}</b></li><li>Masukkan 6 digit kode yang muncul, lalu klik Konfirmasi.</li></ol><div style="background:#fff;display:inline-block;padding:8px;border-radius:12px"><img src="${enr.qr}" width="180" alt="QR"></div><div class="row"><input id="mc2" inputmode="numeric" maxlength="6" style="width:160px"><button class="pri" data-a="mfaconf">Konfirmasi</button><span class="err">${esc(mfaMsg)}</span></div></div>`;
+ return `<div class="card"><h2>Verifikasi dua langkah</h2><p class="mut">Belum aktif. Aktifkan agar login memerlukan kode dari aplikasi authenticator.</p><div class="row"><button class="pri" data-a="mfaon">Aktifkan MFA</button><span class="err">${esc(mfaMsg)}</span></div></div>`;
 }
 async function boot(){ME=LOGIN?await API.me().catch(()=>null):{id:"local",username:"",role:"guru"};draw();resetIdle()}
 /* Logout otomatis setelah 15 menit tidak ada aktivitas (hanya saat LOGIN=true) */
