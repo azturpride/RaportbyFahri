@@ -400,7 +400,7 @@ function showLogin(){
  <div class="row"><button class="pri" data-a="login">Masuk</button><span id="lerr" class="err"></span></div>
  ${DEMO?'<p class="mut" style="margin-bottom:0"><b>Mode demo</b> (belum terhubung ke Supabase): masuk dengan <b>owner</b> / <b>owner123</b>. Mode ini hanya untuk melihat tampilan dan tidak aman.</p>':""}</div>`;
 }
-async function doLogin(){try{ME=await API.login($("#em").value.trim(),$("#pw").value);tab="dash";draw()}catch(e){const x=$("#lerr");if(x)x.textContent=e.message}}
+async function doLogin(){try{ME=await API.login($("#em").value.trim(),$("#pw").value);tab="dash";draw()async function doLogin(){try{ME=await API.login($("#em").value.trim(),$("#pw").value);tab="dash";draw();resetIdle()}catch(e){const x=$("#lerr");if(x)x.textContent=e.message}}}catch(e){const x=$("#lerr");if(x)x.textContent=e.message}}
 document.addEventListener("keydown",e=>{if(e.key=="Enter"&&(e.target.id=="pw"||e.target.id=="em"))doLogin()});
 async function loadUsers(){try{users=await API.list();umsg=""}catch(e){umsg=e.message}draw()}
 function vDash(){
@@ -425,5 +425,14 @@ function vAdmin(){
  <td>${resetId==u.id?`<input id="rpw" placeholder="Password baru" style="width:140px"> <button class="pri" data-a="rs" data-id="${u.id}">Simpan</button> <button data-a="rc">Batal</button>`:`<button data-a="rq" data-id="${u.id}">Reset Password</button> <button class="dg" data-a="del" data-k="user" data-id="${u.id}">Hapus</button>`}</td></tr>`).join("")}</table></div></div>`;
 }
 async function boot(){ME=LOGIN?await API.me().catch(()=>null):{id:"local",username:"",role:"guru"};draw()}
+ /* Logout otomatis setelah 15 menit tidak ada aktivitas (hanya saat LOGIN=true) */
+let idleT;
+const IDLE_MS = 15 * 60 * 1000;
+function resetIdle(){
+ if(!LOGIN||!ME)return;
+ clearTimeout(idleT);
+ idleT=setTimeout(async()=>{await API.logout();ME=null;draw();alert("Sesi berakhir karena tidak ada aktivitas. Silakan masuk lagi.")},IDLE_MS);
+}
+["click","keydown","touchstart","scroll"].forEach(ev=>document.addEventListener(ev,resetIdle,{passive:true}));
 boot();
 </script></body></html>
