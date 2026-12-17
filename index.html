@@ -278,7 +278,7 @@ function vRapor(){
  if(!S.mapel.length||!S.siswa.length)return '<p class="mut">Isi dulu data siswa, mata pelajaran, dan nilai.</p>';
  const list=selR=="all"?S.siswa:S.siswa.filter(s=>s.id==selR);
  return `<div class="card noprint"><label>Tampilkan rapor</label><select data-sel="selR"><option value="all">Semua siswa</option>${S.siswa.map(s=>`<option value="${s.id}" ${s.id==selR?"selected":""}>${esc(s.nama)}</option>`).join("")}</select>
- <div class="row">${[["cover","Sampul"],["id","Halaman identitas"],["rapor","Rapor nilai"]].map(x=>`<label style="display:flex;gap:6px;align-items:center;color:var(--fg);font-size:14px"><input type="checkbox" style="width:auto" data-inc="${x[0]}" ${inc[x[0]]?"checked":""}>${x[1]}</label>`).join("")}</div><div class="row"><button class="pri" data-a="pdf">Download PDF (A4)</button><span id="msg2" class="mut"></span></div><p class="mut">PDF berukuran A4 dan tiap bagian (sampul, identitas, rapor) mulai di halaman baru. Jika tombol tidak berfungsi, gunakan Ctrl + P lalu pilih Simpan sebagai PDF.</p></div><div id="rp">`+list.map(s=>(inc.cover?cover(s):"")+(inc.id?idPage(s):"")+(inc.rapor?rapor(s):"")).join("")+`</div>`;
+ <div class="row">${[["cover","Sampul"],["id","Halaman identitas"],["rapor","Rapor nilai"]].map(x=>`<label style="display:flex;gap:6px;align-items:center;color:var(--fg);font-size:14px"><input type="checkbox" style="width:auto" data-inc="${x[0]}" ${inc[x[0]]?"checked":""}>${x[1]}</label>`).join("")}</div><div class="row"><button class="pri" data-a="pdf">Download PDF (A4)</button><button data-a="word">Download Word</button><span id="msg2" class="mut"></span></div><p class="mut">PDF berukuran A4 dan tiap bagian (sampul, identitas, rapor) mulai di halaman baru. Jika tombol tidak berfungsi, gunakan Ctrl + P lalu pilih Simpan sebagai PDF.</p></div><div id="rp">`+list.map(s=>(inc.cover?cover(s):"")+(inc.id?idPage(s):"")+(inc.rapor?rapor(s):"")).join("")+`</div>`;
 }
 function sample(){
  S=blank();Object.assign(S.sek,{nama:"SMP Contoh",alamat:"Jl. Contoh No. 1",wali:"Guru Contoh",kepsek:"Kepala Sekolah Contoh",tempat:"Kota Contoh",tgl:"18 Desember 2026",npsn:"00000000",kodepos:"00000",desa:"Desa Contoh",kec:"Kec. Contoh",kab:"Kab. Contoh",prov:"Provinsi Contoh",web:"-",email:"sekolah@contoh.id"});
@@ -291,19 +291,60 @@ function sample(){
  M.forEach((m,mi)=>{S.nilai[m.id]={};S.siswa.forEach((s,si)=>{const d=D[si][mi];S.nilai[m.id][s.id]={t:d.slice(0,3),sas:d[3]}})});
  selM="";selR="all";save();draw();msg("Data contoh dimuat.");
 }
+
+/* ===== Cetak: susunan dibangun ulang dengan gaya inline agar rata tengah tidak bergantung CSS layar ===== */
+function printRoot(list){
+ const box=document.createElement("div");
+ box.innerHTML=list.map(x=>(inc.cover?cover(x):"")+(inc.id?idPage(x):"")+(inc.rapor?rapor(x):"")).join("");
+ box.querySelectorAll(".rapor").forEach(p=>Object.assign(p.style,{background:"#fff",color:"#000",border:"none",padding:"0",margin:"0",width:"794px",maxWidth:"none",minWidth:"0",boxSizing:"border-box",fontFamily:'"Times New Roman",Times,serif',fontSize:"13px",pageBreakAfter:"always",breakAfter:"page"}));
+ if(box.lastElementChild&&box.lastElementChild.style)box.lastElementChild.style.pageBreakAfter="auto";
+ box.querySelectorAll("th").forEach(t=>{t.style.textAlign="center";t.style.border="1px solid #000";t.style.color="#000"});
+ box.querySelectorAll("td").forEach(t=>{t.style.textAlign=t.classList.contains("c")?"center":"left";t.style.border="1px solid #000";t.style.color="#000"});
+ box.querySelectorAll(".tt,.ti,.hd,.ct,.cm,.sg,.sp2").forEach(t=>t.style.textAlign="center");
+ return box;
+}
+function toTable(el,cols){
+ const kids=[...el.children],t=document.createElement("table");
+ t.style.cssText="width:100%;border-collapse:collapse;border:none";
+ for(let i=0;i<kids.length;i+=cols){
+  const tr=document.createElement("tr");
+  for(let j=0;j<cols;j++){const td=document.createElement("td");td.style.cssText="border:none;vertical-align:top;width:"+(100/cols)+"%";if(kids[i+j])td.appendChild(kids[i+j]);tr.appendChild(td)}
+  t.appendChild(tr);
+ }
+ el.replaceWith(t);
+}
+function wordFix(box){
+ box.querySelectorAll(".id,.sg2,.sgi").forEach(el=>toTable(el,2));
+ box.querySelectorAll(".kv,.k2").forEach(k=>{const p=document.createElement("p");p.style.margin="1px 0";const [a,b]=k.children;if(k.classList.contains("k2"))p.style.paddingLeft="36px";a.style.cssText="display:inline-block;width:"+(k.classList.contains("k2")?"210px":"150px");p.appendChild(a);p.appendChild(b);k.replaceWith(p)});
+ return box;
+}
 async function pdf(){
- const el=$("#rp");if(!el)return;
- if(typeof html2pdf=="undefined"){msg2("Pustaka PDF belum termuat. Periksa koneksi internet atau gunakan Ctrl + P.");return}
- const root=document.documentElement,old=root.dataset.theme;
- const sw=S.siswa.find(s=>s.id==selR);
+ const list=selR=="all"?S.siswa:S.siswa.filter(x=>x.id==selR);
+ if(!list.length){msg2("Belum ada siswa.");return}
+ if(typeof html2pdf=="undefined"){msg2("Pustaka PDF belum termuat. Periksa koneksi internet atau gunakan Word / Ctrl + P.");return}
+ const sw=S.siswa.find(x=>x.id==selR);
  const nm=selR=="all"?"Semua-Siswa":((sw&&sw.nama||"").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")||"Siswa");
- root.dataset.theme="light";el.classList.add("pdfm");el.style.width="718px";
+ const box=printRoot(list);
+ box.style.cssText='position:absolute;left:0;top:0;width:794px;background:#fff;color:#000;z-index:-1;font-family:"Times New Roman",Times,serif';
+ document.body.appendChild(box);
  msg2("Membuat PDF…");
  try{
-  await html2pdf().set({margin:[10,10,10,10],filename:"Rapor-"+nm+".pdf",image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,backgroundColor:"#ffffff",windowWidth:900},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr",".sg",".sgi"]}}).from(el).save();
+  await html2pdf().set({margin:[10,10,10,10],filename:"Rapor-"+nm+".pdf",image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,backgroundColor:"#ffffff",windowWidth:794},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr",".sg",".sgi"]}}).from(box).save();
   msg2("PDF selesai dibuat.");
- }catch(x){msg2("Gagal membuat PDF. Gunakan Ctrl + P lalu Simpan sebagai PDF.")}
- finally{if(old===undefined)delete root.dataset.theme;else root.dataset.theme=old;el.classList.remove("pdfm");el.style.width=""}
+ }catch(x){msg2("Gagal membuat PDF. Coba Download Word atau Ctrl + P.")}
+ finally{box.remove()}
+}
+function downloadWord(){
+ const list=selR=="all"?S.siswa:S.siswa.filter(x=>x.id==selR);
+ if(!list.length){msg2("Belum ada siswa.");return}
+ const sw=S.siswa.find(x=>x.id==selR);
+ const nm=selR=="all"?"Semua-Siswa":((sw&&sw.nama||"").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")||"Siswa");
+ const box=wordFix(printRoot(list));
+ const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>@page{size:21cm 29.7cm;margin:1.8cm}body{font-family:"Times New Roman",serif;font-size:10pt;color:#000}td,th{font-family:"Times New Roman",serif;font-size:10pt}</style></head><body>'+box.innerHTML+'</body></html>';
+ const url=URL.createObjectURL(new Blob(["\ufeff",html],{type:"application/msword"}));
+ const a=document.createElement("a");a.href=url;a.download="Rapor-"+nm+".doc";document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ msg2("File Word dibuat. Jika Word menampilkan peringatan format, pilih Yes.");
 }
 document.addEventListener("input",e=>{
  const el=e.target,p=el.dataset.p;if(!p)return;let v=el.value;
@@ -355,6 +396,7 @@ document.addEventListener("click",e=>{
  else if(a=="mfaconf"){API.mfaConfirm(enr.id,$("#mc2").value.trim()).then(()=>{enr=null;mfaMsg="MFA aktif.";return loadMfa()}).catch(er=>{mfaMsg=er.message;draw()})}
  else if(a=="mfaoff"){API.mfaRemove(b.dataset.id).then(()=>{mfaMsg="MFA dinonaktifkan.";return loadMfa()}).catch(er=>{mfaMsg=er.message;draw()})}
  else if(a=="pdf")pdf();
+ else if(a=="word")downloadWord();
  else if(a=="sample")sample();
  else if(a=="backup"){$("#bk").value=JSON.stringify(S);msg("Cadangan dibuat. Salin teks di kotak.")}
  else if(a=="restore"){
