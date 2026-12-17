@@ -4,7 +4,9 @@
 <meta name="claude:search" content="Aplikasi rapor sederhana untuk guru: isi data siswa, mata pelajaran dan tujuan pembelajaran, lalu nilai sumatif. Predikat A/B/C/D dan deskripsi capaian kompetensi dibuat otomatis sesuai nilai, lalu rapor dicetak per siswa. Versi ringkas dari aplikasi rapor Excel Kurikulum Merdeka.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@9.16.2/dist/index.iife.js"></script>
 <style>
 :root{--bg:#e9e4ff;--fg:#16132a;--mut:#6f6a8a;--card:rgba(255,255,255,.62);--bd:rgba(255,255,255,.85);--ac:#111;--acf:#fff;--A:#7c3aed;--B:#2b8ff0;--C:#d98a00;--D:#e0457f;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -292,59 +294,120 @@ function sample(){
  selM="";selR="all";save();draw();msg("Data contoh dimuat.");
 }
 
-/* ===== Cetak: susunan dibangun ulang dengan gaya inline agar rata tengah tidak bergantung CSS layar ===== */
+/* ===== Cetak PDF dan Word ===== */
 function printRoot(list){
  const box=document.createElement("div");
  box.innerHTML=list.map(x=>(inc.cover?cover(x):"")+(inc.id?idPage(x):"")+(inc.rapor?rapor(x):"")).join("");
- box.querySelectorAll(".rapor").forEach(p=>Object.assign(p.style,{background:"#fff",color:"#000",border:"none",padding:"0",margin:"0",width:"794px",maxWidth:"none",minWidth:"0",boxSizing:"border-box",fontFamily:'"Times New Roman",Times,serif',fontSize:"13px",pageBreakAfter:"always",breakAfter:"page"}));
- if(box.lastElementChild&&box.lastElementChild.style)box.lastElementChild.style.pageBreakAfter="auto";
- box.querySelectorAll("th").forEach(t=>{t.style.textAlign="center";t.style.border="1px solid #000";t.style.color="#000"});
+ box.querySelectorAll(".rapor").forEach(p=>Object.assign(p.style,{background:"#fff",color:"#000",border:"none",padding:"0",margin:"0",width:"794px",maxWidth:"none",minWidth:"0",boxSizing:"border-box",fontFamily:'"Times New Roman",Times,serif',fontSize:"13px"}));
+ box.querySelectorAll("th").forEach(t=>{t.style.textAlign="center";t.style.border="1px solid #000";t.style.color="#000";t.style.background="#fff"});
  box.querySelectorAll("td").forEach(t=>{t.style.textAlign=t.classList.contains("c")?"center":"left";t.style.border="1px solid #000";t.style.color="#000"});
  box.querySelectorAll(".tt,.ti,.hd,.ct,.cm,.sg,.sp2").forEach(t=>t.style.textAlign="center");
  return box;
 }
-function toTable(el,cols){
- const kids=[...el.children],t=document.createElement("table");
- t.style.cssText="width:100%;border-collapse:collapse;border:none";
- for(let i=0;i<kids.length;i+=cols){
-  const tr=document.createElement("tr");
-  for(let j=0;j<cols;j++){const td=document.createElement("td");td.style.cssText="border:none;vertical-align:top;width:"+(100/cols)+"%";if(kids[i+j])td.appendChild(kids[i+j]);tr.appendChild(td)}
-  t.appendChild(tr);
- }
- el.replaceWith(t);
-}
-function wordFix(box){
- box.querySelectorAll(".id,.sg2,.sgi").forEach(el=>toTable(el,2));
- box.querySelectorAll(".kv,.k2").forEach(k=>{const p=document.createElement("p");p.style.margin="1px 0";const [a,b]=k.children;if(k.classList.contains("k2"))p.style.paddingLeft="36px";a.style.cssText="display:inline-block;width:"+(k.classList.contains("k2")?"210px":"150px");p.appendChild(a);p.appendChild(b);k.replaceWith(p)});
- return box;
-}
+const namaFile=()=>{const sw=S.siswa.find(x=>x.id==selR);return selR=="all"?"Semua-Siswa":((sw&&sw.nama||"").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")||"Siswa")};
 async function pdf(){
  const list=selR=="all"?S.siswa:S.siswa.filter(x=>x.id==selR);
  if(!list.length){msg2("Belum ada siswa.");return}
- if(typeof html2pdf=="undefined"){msg2("Pustaka PDF belum termuat. Periksa koneksi internet atau gunakan Word / Ctrl + P.");return}
- const sw=S.siswa.find(x=>x.id==selR);
- const nm=selR=="all"?"Semua-Siswa":((sw&&sw.nama||"").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")||"Siswa");
- const box=printRoot(list);
- box.style.cssText='position:absolute;left:0;top:0;width:794px;background:#fff;color:#000;z-index:-1;font-family:"Times New Roman",Times,serif';
- document.body.appendChild(box);
- msg2("Membuat PDF…");
+ if(typeof html2canvas=="undefined"||!window.jspdf){msg2("Pustaka PDF belum termuat. Periksa koneksi internet.");return}
+ const stage=document.createElement("div");
+ stage.style.cssText="position:fixed;inset:0;overflow:auto;background:#6b6b73;z-index:99999;padding:16px 0";
+ stage.innerHTML='<div style="color:#fff;text-align:center;font:15px sans-serif;margin-bottom:12px">Membuat PDF, mohon tunggu…</div>';
+ const box=printRoot(list);box.style.cssText="width:794px;margin:0 auto";
+ stage.appendChild(box);document.body.appendChild(stage);
+ await new Promise(r=>setTimeout(r,400));
  try{
-  await html2pdf().set({margin:[10,10,10,10],filename:"Rapor-"+nm+".pdf",image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,backgroundColor:"#ffffff",windowWidth:794},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr",".sg",".sgi"]}}).from(box).save();
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
+  const PAGE=794*277/190;let first=true;
+  for(const pg of box.querySelectorAll(".rapor")){
+   const t0=pg.getBoundingClientRect().top,H=pg.offsetHeight;
+   const cuts=[...pg.querySelectorAll("tr"),...pg.children].map(e=>e.getBoundingClientRect().bottom-t0).sort((a,b)=>a-b);
+   const cv=await html2canvas(pg,{scale:2,backgroundColor:"#ffffff",windowWidth:900,useCORS:true});
+   const sc=cv.width/pg.offsetWidth;let st=0;
+   while(st<H-1){
+    let en=H;
+    if(H-st>PAGE){const ok=cuts.filter(c=>c<=st+PAGE&&c>st+200);en=ok.length?ok[ok.length-1]:st+PAGE}
+    const c2=document.createElement("canvas");c2.width=cv.width;c2.height=Math.max(1,Math.round((en-st)*sc));
+    const g=c2.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c2.width,c2.height);
+    g.drawImage(cv,0,Math.round(st*sc),cv.width,c2.height,0,0,cv.width,c2.height);
+    if(!first)doc.addPage();first=false;
+    doc.addImage(c2.toDataURL("image/jpeg",0.95),"JPEG",10,10,190,(en-st)*190/794);
+    st=en;
+   }
+  }
+  doc.save("Rapor-"+namaFile()+".pdf");
   msg2("PDF selesai dibuat.");
  }catch(x){msg2("Gagal membuat PDF. Coba Download Word atau Ctrl + P.")}
- finally{box.remove()}
+ finally{stage.remove()}
 }
-function downloadWord(){
+/* ---- Word: file .docx asli (pustaka docx), tabel dan paragraf dibuat eksplisit ---- */
+function wordChildren(list){
+ const D=window.docx,{Paragraph,TextRun,Table,TableRow,TableCell,WidthType,AlignmentType,BorderStyle,ImageRun,VerticalAlign,HeightRule}=D;
+ const e=S.sek,C=AlignmentType.CENTER;
+ const T=(t,o={})=>new TextRun({text:String(t==null?"":t),font:"Times New Roman",size:o.size||22,bold:o.b,underline:o.u?{}:undefined,break:o.br});
+ const P=(runs,o={})=>new Paragraph({children:[].concat(runs),alignment:o.al,spacing:{before:o.bf||0,after:o.af||0},pageBreakBefore:o.pb});
+ const one={style:BorderStyle.SINGLE,size:6,color:"000000"},none={style:BorderStyle.NONE,size:0,color:"FFFFFF"};
+ const BX={top:one,bottom:one,left:one,right:one},NB={top:none,bottom:none,left:none,right:none};
+ const cell=(kids,w,o={})=>new TableCell({children:[].concat(kids),width:{size:w,type:WidthType.DXA},columnSpan:o.span,borders:o.nb?NB:BX,verticalAlign:o.v||VerticalAlign.TOP,margins:o.mg||{top:50,bottom:50,left:90,right:90}});
+ const tbl=(rows,cols,o={})=>new Table({rows,columnWidths:cols,width:{size:o.w||cols.reduce((a,b)=>a+b,0),type:WidthType.DXA},alignment:o.al});
+ const row=(cells,h)=>new TableRow({children:cells,cantSplit:true,height:h?{value:h,rule:HeightRule.ATLEAST}:undefined});
+ const KM={top:15,bottom:15,left:90,right:90};
+ const kvRows=(arr,w1=3200,w2=6664)=>arr.map(a=>a.length==1?row([cell(P(T(a[0]),{bf:100}),w1+w2,{span:2,nb:1,mg:KM})]):row([cell(P(T(a[0])),w1,{nb:1,mg:KM}),cell(P(T(": "+(a[1]||""))),w2,{nb:1,mg:KM})]));
+ const bin=atob(LOGO.split(",")[1]),logo=Uint8Array.from(bin,c=>c.charCodeAt(0));
+ const cover=(s,pb)=>[
+  new Paragraph({alignment:C,pageBreakBefore:pb,spacing:{before:300},children:[new ImageRun({type:"png",data:logo,transformation:{width:105,height:105}})]}),
+  P([T("R A P O R",{size:30,b:1}),T("PESERTA DIDIK",{size:30,b:1,br:1}),T(e.jenjang,{size:30,b:1,br:1})],{al:C,bf:2400}),
+  P(T("Nama Peserta Didik :"),{al:C,bf:1800,af:80}),
+  tbl([row([cell(P(T((s.nama||"").toUpperCase(),{size:30,b:1}),{al:C}),9864)])],[9864]),
+  P(T("NIS / NISN"),{al:C,bf:200,af:80}),
+  tbl([row([cell(P(T((s.nis||"")+" / "+(s.nisn||""),{size:30,b:1}),{al:C}),9864)])],[9864]),
+  P([T(e.instansi,{b:1}),T("REPUBLIK INDONESIA",{b:1,br:1})],{al:C,bf:2400})];
+ const ident=(s,pb)=>{const ttl=(s.tmp||"")+(s.tmp&&s.tglLahir?", ":"")+(s.tglLahir||"");
+  return [P([T("PESERTA DIDIK",{size:24,b:1}),T(e.jenjang,{size:24,b:1,br:1})],{al:C,af:240,pb}),
+  tbl(kvRows([["Nama Sekolah",(e.nama||"").toUpperCase()],["NPSN",e.npsn],["Alamat Sekolah",e.alamat],["Kode Pos",e.kodepos],["Desa / Kelurahan",e.desa],["Kecamatan",e.kec],["Kabupaten / Kota",e.kab],["Provinsi",e.prov],["Website",e.web],["E-mail",e.email]]),[3200,6664]),
+  P(T("IDENTITAS PESERTA DIDIK",{size:24,b:1}),{al:C,bf:300,af:160}),
+  tbl(kvRows([["Nama Peserta Didik",(s.nama||"").toUpperCase()],["NIS / NISN",(s.nis||"")+" / "+(s.nisn||"")],["Tempat, Tanggal Lahir",ttl],["Jenis Kelamin",s.jk],["Agama",s.agama],["Pendidikan sebelumnya",s.pend],["Alamat Peserta Didik",s.alamat],
+   ["Nama Orang Tua"],["Ayah",s.ayah],["Ibu",s.ibu],["Pekerjaan Orang Tua"],["Ayah",s.kAyah],["Ibu",s.kIbu],["Alamat Orang Tua"],["Jalan",s.oJalan],["Kelurahan/Desa",s.oDesa],["Kecamatan",s.oKec],["Kabupaten / Kota",s.oKab],["Provinsi",s.oProv],
+   ["Wali Peserta Didik"],["Nama",s.wNama],["Pekerjaan",s.wKerja],["Alamat",s.wAlamat]]),[3200,6664]),
+  P("",{af:60}),
+  tbl([row([cell(P(""),1701,{}),cell(P(""),500,{nb:1}),cell([P(T((e.tempat||"")+(e.tempat&&e.tgl?", ":"")+(e.tgl||""))),P(T("Kepala Sekolah,")),P(""),P(""),P(""),P(T(e.kepsek,{b:1,u:1})),P(T("NIP. "+(e.nipKepsek||"")))],5600,{nb:1})],2268)],[1701,500,5600])]};
+ const rapor=(s,pb)=>{
+  const eks=(s.ekskul||"").split(/;|\n/).map(x=>x.trim()).filter(Boolean).map(x=>{const a=x.split(":");return [a.shift().trim(),a.join(":").trim()]});
+  const idr=(a,b,c,d)=>row([cell(P(T(a)),2300,{nb:1}),cell(P(T(": "+(b||""))),3700,{nb:1}),cell(P(T(c)),1500,{nb:1}),cell(P(T(": "+(d||""))),2364,{nb:1})]);
+  const head=["No","Muatan Pelajaran","Nilai Akhir","Capaian Kompetensi"],W=[600,2300,900,6064];
+  const rows=S.mapel.map((m,i)=>{const n=akhir(m,s.id);return row([cell(P(T(i+1),{al:C}),W[0]),cell(P(T(m.nama)),W[1]),cell(P(T(n==null?"":n),{al:C}),W[2]),cell(P(T(desk(m,s.id))),W[3])])});
+  const out=[P([T("LAPORAN HASIL BELAJAR",{size:26,b:1}),T("(RAPOR)",{size:26,b:1,br:1})],{al:C,af:240,pb}),
+  tbl([idr("Nama Peserta Didik",(s.nama||"").toUpperCase(),"Kelas",e.kelas),idr("NISN",s.nisn,"Fase",e.fase),idr("Sekolah",(e.nama||"").toUpperCase(),"Semester",e.smt),idr("Alamat",e.alamat,"Tahun Pelajaran",e.tahun)],[2300,3700,1500,2364]),
+  P("",{af:160}),
+  tbl([row(head.map((h,i)=>cell(P(T(h,{b:1}),{al:C}),W[i]))),...rows],W),
+  P("",{af:160}),
+  tbl([row([cell(P(T("Ketidakhadiran",{b:1}),{al:C}),4400,{span:3})]),...[["Sakit",s.sakit],["Izin",s.izin],["Tanpa Keterangan",s.alpa]].map(x=>row([cell(P(T(x[0])),2600),cell(P(T(x[1]||0),{al:C}),800),cell(P(T("hari")),1000)]))],[2600,800,1000])];
+  if(eks.length)out.push(P("",{af:160}),tbl([row([cell(P(T("Ekstrakurikuler",{b:1}),{al:C}),4932),cell(P(T("Keterangan",{b:1}),{al:C}),4932)]),...eks.map(x=>row([cell(P(T(x[0])),4932),cell(P(T(x[1])),4932)]))],[4932,4932]));
+  out.push(P("",{af:200}),
+   tbl([row([cell(P(""),4932,{nb:1}),cell(P(T((e.tempat||"")+(e.tempat&&e.tgl?", ":"")+(e.tgl||"")),{al:C}),4932,{nb:1})]),
+        row([cell(P(T("Orang Tua,"),{al:C}),4932,{nb:1}),cell(P(T("Wali Kelas"),{al:C}),4932,{nb:1})]),
+        row([cell(P(""),4932,{nb:1}),cell(P(""),4932,{nb:1})],1300),
+        row([cell(P(T("....................................................."),{al:C}),4932,{nb:1}),cell([P(T(e.wali),{al:C}),P(T("NIP. "+(e.nipWali||"")),{al:C})],4932,{nb:1})])],[4932,4932]),
+   P([T("Mengetahui,"),T("Kepala Sekolah",{br:1})],{al:C,bf:400}),
+   P("",{bf:900}),P([T(e.kepsek),T("NIP. "+(e.nipKepsek||""),{br:1})],{al:C}));
+  return out};
+ const all=[];
+ list.forEach((s,i)=>{let pb=i>0;
+  if(inc.cover){all.push(...cover(s,pb));pb=true}
+  if(inc.id){all.push(...ident(s,pb));pb=true}
+  if(inc.rapor){all.push(...rapor(s,pb));pb=true}});
+ return all;
+}
+async function downloadWord(){
  const list=selR=="all"?S.siswa:S.siswa.filter(x=>x.id==selR);
  if(!list.length){msg2("Belum ada siswa.");return}
- const sw=S.siswa.find(x=>x.id==selR);
- const nm=selR=="all"?"Semua-Siswa":((sw&&sw.nama||"").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")||"Siswa");
- const box=wordFix(printRoot(list));
- const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>@page{size:21cm 29.7cm;margin:1.8cm}body{font-family:"Times New Roman",serif;font-size:10pt;color:#000}td,th{font-family:"Times New Roman",serif;font-size:10pt}</style></head><body>'+box.innerHTML+'</body></html>';
- const url=URL.createObjectURL(new Blob(["\ufeff",html],{type:"application/msword"}));
- const a=document.createElement("a");a.href=url;a.download="Rapor-"+nm+".doc";document.body.appendChild(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
- msg2("File Word dibuat. Jika Word menampilkan peringatan format, pilih Yes.");
+ if(!window.docx){msg2("Pustaka Word belum termuat. Periksa koneksi internet.");return}
+ try{
+  const doc=new docx.Document({sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:1021,bottom:1021,left:1021,right:1021}}},children:wordChildren(list)}]});
+  const blob=await docx.Packer.toBlob(doc),url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download="Rapor-"+namaFile()+".docx";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  msg2("File Word (.docx) dibuat.");
+ }catch(x){msg2("Gagal membuat file Word: "+x.message)}
 }
 document.addEventListener("input",e=>{
  const el=e.target,p=el.dataset.p;if(!p)return;let v=el.value;
