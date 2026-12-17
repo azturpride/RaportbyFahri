@@ -266,9 +266,9 @@ function cover(s){
 function idPage(s){
  const e=S.sek,r=(a,b)=>`<div class="k2"><span>${a}</span><span>: ${esc(b)}</span></div>`,h=t=>`<div class="k2h">${t}</div>`;
  const ttl=(s.tmp||"")+(s.tmp&&s.tglLahir?", ":"")+(s.tglLahir||"");
- return `<div class="rapor idp"><div class="ti">PESERTA DIDIK<br>${esc(e.jenjang)}</div>
- ${r("Nama Sekolah",(e.nama||"").toUpperCase())}${r("NPSN",e.npsn)}${r("Alamat Sekolah",e.alamat)}${r("Kode Pos",e.kodepos)}${r("Desa / Kelurahan",e.desa)}${r("Kecamatan",e.kec)}${r("Kabupaten / Kota",e.kab)}${r("Provinsi",e.prov)}${r("Website",e.web)}${r("E-mail",e.email)}
- <div class="hd">IDENTITAS PESERTA DIDIK</div>
+ return `<div class="rapor idp"><div class="ti" style="margin:70px 0 60px">R A P O R<br>PESERTA DIDIK<br>${esc(e.jenjang)}</div>
+ ${r("Nama Sekolah",(e.nama||"").toUpperCase())}${r("NPSN",e.npsn)}${r("Alamat Sekolah",e.alamat)}${r("Kode Pos",e.kodepos)}${r("Desa / Kelurahan",e.desa)}${r("Kecamatan",e.kec)}${r("Kabupaten / Kota",e.kab)}${r("Provinsi",e.prov)}${r("Website",e.web)}${r("E-mail",e.email)}</div>
+ <div class="rapor idp"><div class="hd" style="margin-top:6px">IDENTITAS PESERTA DIDIK</div>
  ${r("Nama Peserta Didik",(s.nama||"").toUpperCase())}${r("NIS / NISN",(s.nis||"")+" / "+(s.nisn||""))}${r("Tempat, Tanggal Lahir",ttl)}${r("Jenis Kelamin",s.jk)}${r("Agama",s.agama)}${r("Pendidikan sebelumnya",s.pend)}${r("Alamat Peserta Didik",s.alamat)}
  ${h("Nama Orang Tua")}${r("Ayah",s.ayah)}${r("Ibu",s.ibu)}
  ${h("Pekerjaan Orang Tua")}${r("Ayah",s.kAyah)}${r("Ibu",s.kIbu)}
@@ -362,9 +362,9 @@ function wordChildren(list){
   tbl([row([cell(P(T((s.nis||"")+" / "+(s.nisn||""),{size:30,b:1}),{al:C}),9864)])],[9864]),
   P([T(e.instansi,{b:1}),T("REPUBLIK INDONESIA",{b:1,br:1})],{al:C,bf:2400})];
  const ident=(s,pb)=>{const ttl=(s.tmp||"")+(s.tmp&&s.tglLahir?", ":"")+(s.tglLahir||"");
-  return [P([T("PESERTA DIDIK",{size:24,b:1}),T(e.jenjang,{size:24,b:1,br:1})],{al:C,af:240,pb}),
+  return [P([T("R A P O R",{size:24,b:1}),T("PESERTA DIDIK",{size:24,b:1,br:1}),T(e.jenjang,{size:24,b:1,br:1})],{al:C,bf:1200,af:900,pb}),
   tbl(kvRows([["Nama Sekolah",(e.nama||"").toUpperCase()],["NPSN",e.npsn],["Alamat Sekolah",e.alamat],["Kode Pos",e.kodepos],["Desa / Kelurahan",e.desa],["Kecamatan",e.kec],["Kabupaten / Kota",e.kab],["Provinsi",e.prov],["Website",e.web],["E-mail",e.email]]),[3200,6664]),
-  P(T("IDENTITAS PESERTA DIDIK",{size:24,b:1}),{al:C,bf:300,af:160}),
+  P(T("IDENTITAS PESERTA DIDIK",{size:24,b:1}),{al:C,af:240,pb:true}),
   tbl(kvRows([["Nama Peserta Didik",(s.nama||"").toUpperCase()],["NIS / NISN",(s.nis||"")+" / "+(s.nisn||"")],["Tempat, Tanggal Lahir",ttl],["Jenis Kelamin",s.jk],["Agama",s.agama],["Pendidikan sebelumnya",s.pend],["Alamat Peserta Didik",s.alamat],
    ["Nama Orang Tua"],["Ayah",s.ayah],["Ibu",s.ibu],["Pekerjaan Orang Tua"],["Ayah",s.kAyah],["Ibu",s.kIbu],["Alamat Orang Tua"],["Jalan",s.oJalan],["Kelurahan/Desa",s.oDesa],["Kecamatan",s.oKec],["Kabupaten / Kota",s.oKab],["Provinsi",s.oProv],
    ["Wali Peserta Didik"],["Nama",s.wNama],["Pekerjaan",s.wKerja],["Alamat",s.wAlamat]]),[3200,6664]),
